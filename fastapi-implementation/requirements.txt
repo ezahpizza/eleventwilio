@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+python-dotenv
+websockets
+httpx
+twilio
+python-multipart
