@@ -1,16 +1,17 @@
 """
 FastAPI implementation of Twilio-ElevenLabs voice calling assistant.
 
-This is a reimplementation of the Node.js/Fastify application that connects
-Twilio phone calls to ElevenLabs Conversational AI agents.
 """
 import logging
 import uvicorn
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+
 from config import Config
-from inbound_calls import register_inbound_routes
-from outbound_calls import register_outbound_routes
+from database import init_db
+from routes.outbound_calls import register_outbound_routes
+from routes.webhooks import register_webhook_routes
 
 
 # Configure logging
@@ -22,23 +23,44 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Initialize application on startup."""
+    logger.info("[Server] Starting application...")
+    
+    # Initialize database
+    try:
+        init_db()
+        logger.info("[Server] Database initialized")
+    except Exception as e:
+        logger.error(f"[Server] Database initialization failed: {e}")
+        # Continue running even if DB fails (for testing)
+    
+    yield
+
+
 # Initialize FastAPI application
 app = FastAPI(
     title="Twilio-ElevenLabs Voice Assistant",
     description="Connect Twilio phone calls to ElevenLabs Conversational AI",
-    version="1.0.0"
+    version="2.0.0",
+    lifespan=lifespan
 )
 
 
 @app.get("/")
 async def root():
     """Health check endpoint."""
-    return JSONResponse(content={"message": "Server is running"})
+    return JSONResponse(content={
+        "message": "Server is running",
+        "version": "2.0.0",
+        "service": "DevFusion ElevenLabs-Twilio Integration"
+    })
 
 
 # Register route handlers
-register_inbound_routes(app)
 register_outbound_routes(app)
+register_webhook_routes(app)
 
 
 if __name__ == "__main__":
